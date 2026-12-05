@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supervisório da Fábrica</title>
+
+  <!-- Biblioteca Chart.js carregada via CDN para o gráfico de temperatura -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* =========================================================================
+       PALETA EXCLUSIVA DO DASHBOARD
+       - #FFF4EA : creme claro (cor principal: fundo geral, painéis, áreas de conteúdo)
+       - #3E594F : verde escuro (base, cabeçalho, navegação, textos principais)
+       - #6C8C74 : verde médio (bordas, detalhes secundários, série do gráfico)
+       - #F2CA99 : bege claro (superfícies secundárias, campos e destaques suaves)
+       - #F29966 : laranja suave (destaques, alertas moderados, chamada de ação)
+       - #D97059 : terracota (indicadores críticos, linha de limite, ação/hover)
+       - #C9D7A6 : verde pastel (status normal, grades suaves, detalhes)
+       ========================================================================= */
+    :root {
+      --creme-principal: #FFF4EA;
+      --verde-escuro: #3E594F;
+      --verde-medio: #6C8C74;
+      --bege-claro: #F2CA99;
+      --laranja-suave: #F29966;
+      --terracota: #D97059;
+      --verde-pastel: #C9D7A6;
+    }
+
+    /* Reset básico e tipografia */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--creme-principal);
+      color: var(--verde-escuro);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    /* Barra superior / navegação com tom escuro de base */
+    header {
+      background-color: var(--verde-escuro);
+      color: var(--creme-principal);
+      padding: 20px 24px;
+      border-radius: 12px;
+      border: 2px solid var(--verde-medio);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .header-esquerda {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    header h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--creme-principal);
+      letter-spacing: 0.3px;
+    }
+
+    .config-listar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.88rem;
+      color: var(--bege-claro);
+    }
+
+    .config-listar .input-ip {
+      width: 64px;
+      padding: 4px 6px;
+      font-size: 0.85rem;
+      border: 1px solid var(--verde-medio);
+      background-color: var(--creme-principal);
+      color: var(--verde-escuro);
+      border-radius: 6px;
+      font-family: Consolas, Monaco, monospace;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .header-direita {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Indicadores rápidos (KPIs) no cabeçalho */
+    .resumo-kpi {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background-color: var(--verde-medio);
+      color: var(--creme-principal);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .resumo-kpi strong {
+      color: var(--verde-escuro);
+      background-color: var(--creme-principal);
+      padding: 1px 8px;
+      border-radius: 999px;
+    }
+
+    .resumo-kpi.alerta strong {
+      background-color: var(--laranja-suave);
+      color: var(--verde-escuro);
+    }
+
+    .status-conexao {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      background-color: var(--creme-principal);
+      color: var(--verde-escuro);
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 2px solid var(--verde-medio);
+    }
+
+    .indicador-ponto {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background-color: var(--verde-medio);
+      flex-shrink: 0;
+    }
+
+    .indicador-ponto.online {
+      background-color: var(--verde-escuro);
+    }
+
+    .indicador-ponto.erro {
+      background-color: var(--terracota);
+    }
+
+    /* Painéis de conteúdo utilizando #FFF4EA como cor principal */
+    .painel {
+      background-color: var(--creme-principal);
+      border-radius: 12px;
+      padding: 20px 24px;
+      border: 2px solid var(--verde-medio);
+    }
+
+    .painel-cabecalho {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--bege-claro);
+    }
+
+    .painel h2 {
+      font-size: 1.15rem;
+      color: var(--verde-escuro);
+      font-weight: 700;
+    }
+
+    .subtitulo-painel {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--verde-escuro);
+      background-color: var(--bege-claro);
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--verde-medio);
+    }
+
+    /* Formulário no topo para envio de POST em JSON */
+    .linha-endereco {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background-color: var(--bege-claro);
+      border: 1px solid var(--verde-medio);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 0.95rem;
+      color: var(--verde-escuro);
+    }
+
+    .linha-endereco label {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      font-weight: 700;
+      color: var(--verde-escuro);
+      margin-right: 4px;
+    }
+
+    .grupo-url {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-weight: 600;
+    }
+
+    .input-ip {
+      width: 72px;
+      padding: 6px 8px;
+      border: 2px solid var(--verde-medio);
+      border-radius: 6px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 0.95rem;
+      text-align: center;
+      font-weight: 700;
+      color: var(--verde-escuro);
+      background-color: var(--creme-principal);
+    }
+
+    .select-rota {
+      padding: 6px 8px;
+      border: 2px solid var(--verde-medio);
+      border-radius: 6px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      background-color: var(--creme-principal);
+      color: var(--verde-escuro);
+    }
+
+    .grade-campos-post {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .campo-post {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background-color: var(--bege-claro);
+      border: 1px solid var(--verde-medio);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .campo-post-topo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--verde-escuro);
+      cursor: pointer;
+    }
+
+    .campo-post-topo input[type="checkbox"] {
+      accent-color: var(--verde-escuro);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    .campo-post input[type="text"],
+    .campo-post input[type="number"] {
+      padding: 8px 10px;
+      border: 2px solid var(--verde-medio);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      width: 100%;
+      background-color: var(--creme-principal);
+      color: var(--verde-escuro);
+    }
+
+    .campo-post input:disabled {
+      background-color: var(--verde-medio);
+      color: var(--creme-principal);
+      cursor: not-allowed;
+    }
+
+    .rodape-post {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .preview-json {
+      font-family: Consolas, Monaco, monospace;
+      font-size: 0.88rem;
+      background-color: var(--verde-escuro);
+      color: var(--creme-principal);
+      border: 1px solid var(--verde-medio);
+      padding: 10px 14px;
+      border-radius: 8px;
+      overflow-x: auto;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    /* Botão de chamada de ação (CTA) com tons quentes */
+    .btn-enviar {
+      background-color: var(--laranja-suave);
+      color: var(--verde-escuro);
+      border: 2px solid var(--verde-escuro);
+      padding: 11px 22px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+
+    .btn-enviar:hover {
+      background-color: var(--terracota);
+      transform: translateY(-1px);
+    }
+
+    .btn-enviar:disabled {
+      background-color: var(--verde-medio);
+      color: var(--bege-claro);
+      border-color: var(--verde-escuro);
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .feedback-post {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      min-height: 22px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      display: none;
+    }
+
+    .feedback-post.sucesso {
+      display: block;
+      background-color: var(--verde-pastel);
+      color: var(--verde-escuro);
+      border-left: 5px solid var(--verde-escuro);
+    }
+
+    .feedback-post.erro {
+      display: block;
+      background-color: var(--laranja-suave);
+      color: var(--verde-escuro);
+      border-left: 5px solid var(--terracota);
+    }
+
+    .feedback-post.carregando {
+      display: block;
+      background-color: var(--verde-pastel);
+      color: var(--verde-escuro);
+      border-left: 5px solid var(--verde-medio);
+    }
+
+    /* Grade de cartões dos motores */
+    .grade-cartoes {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 16px;
+    }
+
+    .cartao-motor {
+      border-radius: 10px;
+      padding: 16px;
+      border: 2px solid var(--verde-escuro);
+      transition: transform 0.15s ease;
+    }
+
+    .cartao-motor:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Cores dos cartões conforme faixa de temperatura usando exclusivamente a paleta */
+    .cartao-verde {
+      background-color: var(--verde-pastel);
+      border-color: var(--verde-medio);
+      color: var(--verde-escuro);
+    }
+
+    .cartao-amarelo {
+      background-color: var(--laranja-suave);
+      border-color: var(--verde-escuro);
+      color: var(--verde-escuro);
+    }
+
+    .cartao-vermelho {
+      background-color: var(--terracota);
+      border-color: var(--verde-escuro);
+      color: var(--creme-principal);
+    }
+
+    .cartao-titulo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+      background-color: var(--verde-escuro);
+      color: var(--creme-principal);
+      padding: 8px 12px;
+      border-radius: 8px;
+    }
+
+    .cartao-titulo h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--creme-principal);
+    }
+
+    .cartao-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      color: var(--verde-escuro);
+    }
+
+    .cartao-verde .cartao-badge {
+      background-color: var(--verde-pastel);
+    }
+
+    .cartao-amarelo .cartao-badge {
+      background-color: var(--laranja-suave);
+    }
+
+    .cartao-vermelho .cartao-badge {
+      background-color: var(--terracota);
+      color: var(--creme-principal);
+      border: 1px solid var(--creme-principal);
+    }
+
+    .cartao-metricas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Caixas internas na cor principal (#FFF4EA) para máximo contraste */
+    .metrica {
+      background-color: var(--creme-principal);
+      color: var(--verde-escuro);
+      border: 1px solid var(--verde-medio);
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .metrica-rotulo {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--verde-medio);
+      margin-bottom: 2px;
+      text-transform: uppercase;
+    }
+
+    .metrica-valor {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--verde-escuro);
+    }
+
+    /* Container do gráfico */
+    .area-grafico {
+      position: relative;
+      height: 340px;
+      width: 100%;
+      background-color: var(--creme-principal);
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    /* Tabela de leituras */
+    .tabela-wrapper {
+      overflow-x: auto;
+      border-radius: 8px;
+      border: 2px solid var(--verde-medio);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+
+    thead {
+      background-color: var(--verde-escuro);
+      color: var(--creme-principal);
+    }
+
+    th,
+    td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--verde-medio);
+    }
+
+    tbody tr {
+      background-color: var(--creme-principal);
+      color: var(--verde-escuro);
+      font-weight: 500;
+    }
+
+    tbody tr:nth-child(even) {
+      background-color: var(--bege-claro);
+    }
+
+    tbody tr:hover {
+      background-color: var(--laranja-suave);
+    }
+
+    .badge-tabela {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid var(--verde-escuro);
+    }
+
+    .badge-normal {
+      background-color: var(--verde-pastel);
+      color: var(--verde-escuro);
+    }
+
+    .badge-atencao {
+      background-color: var(--laranja-suave);
+      color: var(--verde-escuro);
+    }
+
+    .badge-critico {
+      background-color: var(--terracota);
+      color: var(--creme-principal);
+    }
+
+    .mensagem-vazia {
+      color: var(--verde-escuro);
+      font-style: italic;
+      padding: 12px 0;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Cabeçalho principal em verde escuro (#3E594F) -->
+    <header>
+      <div class="header-esquerda">
+        <h1>Supervisório da Fábrica</h1>
+        <div class="config-listar">
+          <span>Monitorando GET:</span>
+          <span>http://10.87.39.</span>
+          <input
+            type="number"
+            id="ipListarOcteto"
+            class="input-ip"
+            min="1"
+            max="255"
+            value="149"
+            title="Último número do IP (1 a 255) para buscar GET /listar"
+          />
+          <span>:8000/listar</span>
+        </div>
+      </div>
+
+      <div class="header-direita">
+        <div class="resumo-kpi">
+          <span>Motores</span>
+          <strong id="kpiMotores">0</strong>
+        </div>
+        <div class="resumo-kpi alerta">
+          <span>Acima de 80 °C</span>
+          <strong id="kpiAlertas">0</strong>
+        </div>
+        <div class="status-conexao">
+          <span id="indicadorPonto" class="indicador-ponto"></span>
+          <span id="textoStatus">Conectando...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Seção do topo: Envio manual de POST em JSON para qualquer PC da rede (1 a 255) -->
+    <section class="painel">
+      <div class="painel-cabecalho">
+        <h2>Enviar Leitura via POST (JSON)</h2>
+        <span class="subtitulo-painel">Padrão JSON • Rede 10.87.39.x</span>
+      </div>
+
+      <form id="formPostLeitura">
+        <!-- Escolha do IP (10.87.39.?:8000/leitura) onde ? vai de 1 a 255 -->
+        <div class="linha-endereco">
+          <label for="ipPostOcteto">Endereço destino:</label>
+          <div class="grupo-url">
+            <span>http://10.87.39.</span>
+            <input
+              type="number"
+              id="ipPostOcteto"
+              class="input-ip"
+              min="1"
+              max="255"
+              value="149"
+              required
+              title="Altere o último octeto (1 a 255) para enviar para outro PC da rede"
+            />
+            <span>:8000</span>
+            <select id="rotaPost" class="select-rota" title="Rota de destino do POST">
+              <option value="/leitura" selected>/leitura</option>
+              <option value="/leituras">/leituras</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Campos do payload JSON com temperatura e corrente pré-selecionados -->
+        <div class="grade-campos-post">
+          <div class="campo-post">
+            <label class="campo-post-topo">
+              <input type="checkbox" id="chkMotor" checked />
+              <span>Motor (motor)</span>
+            </label>
+            <input
+              type="text"
+              id="inputMotor"
+              value="Motor Ana"
+              placeholder="Ex: Motor Ana"
+            />
+          </div>
+
+          <div class="campo-post">
+            <label class="campo-post-topo">
+              <input type="checkbox" id="chkTemperatura" checked />
+              <span>Temperatura em °C (temperatura)</span>
+            </label>
+            <input
+              type="number"
+              id="inputTemperatura"
+              step="0.1"
+              value="55"
+              placeholder="Ex: 55"
+            />
+          </div>
+
+          <div class="campo-post">
+            <label class="campo-post-topo">
+              <input type="checkbox" id="chkCorrente" checked />
+              <span>Corrente Elétrica em A (corrente)</span>
+            </label>
+            <input
+              type="number"
+              id="inputCorrente"
+              step="0.1"
+              value="4.2"
+              placeholder="Ex: 4.2"
+            />
+          </div>
+        </div>
+
+        <div class="rodape-post">
+          <code id="previewJson" class="preview-json">{}</code>
+          <button type="submit" id="btnEnviarPost" class="btn-enviar">
+            Enviar POST JSON
+          </button>
+        </div>
+
+        <div id="feedbackPost" class="feedback-post"></div>
+      </form>
+    </section>
+
+    <!-- Seção de cartões: última leitura de cada motor com cores da paleta -->
+    <section class="painel">
+      <div class="painel-cabecalho">
+        <h2>Última Leitura por Motor</h2>
+        <span class="subtitulo-painel">Até 70 °C • 70 a 80 °C • Acima de 80 °C</span>
+      </div>
+      <div id="gradeCartoes" class="grade-cartoes">
+        <p class="mensagem-vazia">Aguardando leituras dos motores...</p>
+      </div>
+    </section>
+
+    <!-- Seção do gráfico de linha (Chart.js) com temperatura por motor e linha limite em 80 °C -->
+    <section class="painel">
+      <div class="painel-cabecalho">
+        <h2>Histórico de Temperatura dos Motores (°C)</h2>
+        <span class="subtitulo-painel">Limite crítico: 80 °C</span>
+      </div>
+      <div class="area-grafico">
+        <canvas id="graficoTemperatura"></canvas>
+      </div>
+    </section>
+
+    <!-- Seção da tabela com todas as leituras recebidas pelo servidor -->
+    <section class="painel">
+      <div class="painel-cabecalho">
+        <h2>Todas as Leituras</h2>
+        <span id="contadorLeituras" class="subtitulo-painel">0 registros</span>
+      </div>
+      <div class="tabela-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Motor</th>
+              <th>Corrente (A)</th>
+              <th>Temperatura (°C)</th>
+              <th>Condição</th>
+            </tr>
+          </thead>
+          <tbody id="corpoTabela">
+            <tr>
+              <td colspan="5" class="mensagem-vazia">Nenhuma leitura recebida ainda.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÕES, PALETA DE CORES E REFERÊNCIAS DO DOM
+    // =========================================================================
+    const INTERVALO_ATUALIZACAO_MS = 2000; // Busca GET /listar a cada 2 segundos
+
+    // Cores exclusivas da paleta para uso no JavaScript / Chart.js
+    const PALETA = {
+      cremePrincipal: "#FFF4EA",
+      verdeEscuro: "#3E594F",
+      verdeMedio: "#6C8C74",
+      begeClaro: "#F2CA99",
+      laranjaSuave: "#F29966",
+      terracota: "#D97059",
+      verdePastel: "#C9D7A6"
+    };
+
+    const ipListarOctetoEl = document.getElementById("ipListarOcteto");
+    const ipPostOctetoEl = document.getElementById("ipPostOcteto");
+    const rotaPostEl = document.getElementById("rotaPost");
+
+    const chkMotorEl = document.getElementById("chkMotor");
+    const chkTemperaturaEl = document.getElementById("chkTemperatura");
+    const chkCorrenteEl = document.getElementById("chkCorrente");
+
+    const inputMotorEl = document.getElementById("inputMotor");
+    const inputTemperaturaEl = document.getElementById("inputTemperatura");
+    const inputCorrenteEl = document.getElementById("inputCorrente");
+
+    const previewJsonEl = document.getElementById("previewJson");
+    const formPostEl = document.getElementById("formPostLeitura");
+    const btnEnviarPostEl = document.getElementById("btnEnviarPost");
+    const feedbackPostEl = document.getElementById("feedbackPost");
+
+    const indicadorPontoEl = document.getElementById("indicadorPonto");
+    const textoStatusEl = document.getElementById("textoStatus");
+    const kpiMotoresEl = document.getElementById("kpiMotores");
+    const kpiAlertasEl = document.getElementById("kpiAlertas");
+    const contadorLeiturasEl = document.getElementById("contadorLeituras");
+    const gradeCartoesEl = document.getElementById("gradeCartoes");
+    const corpoTabelaEl = document.getElementById("corpoTabela");
+
+    // Cores distintas da própria paleta para diferenciar as linhas dos motores
+    const CORES_MOTORES = [
+      PALETA.verdeEscuro,
+      PALETA.laranjaSuave,
+      PALETA.verdeMedio,
+      PALETA.terracota
+    ];
+
+    // Padrões de traço caso existam mais de 4 motores usando a mesma paleta
+    const TRACOS_MOTORES = [
+      [],
+      [6, 3],
+      [2, 2],
+      [10, 4, 2, 4]
+    ];
+
+    // Mapa para manter sempre a mesma cor e estilo para o mesmo motor
+    const mapaEstiloPorMotor = {};
+    let proximoIndiceMotor = 0;
+
+    function obterEstiloDoMotor(nomeMotor) {
+      if (!mapaEstiloPorMotor[nomeMotor]) {
+        const cor = CORES_MOTORES[proximoIndiceMotor % CORES_MOTORES.length];
+        const ciclo = Math.floor(proximoIndiceMotor / CORES_MOTORES.length);
+        const traco = TRACOS_MOTORES[ciclo % TRACOS_MOTORES.length];
+        mapaEstiloPorMotor[nomeMotor] = { cor, traco };
+        proximoIndiceMotor++;
+      }
+      return mapaEstiloPorMotor[nomeMotor];
+    }
+
+    // Valida se o último octeto do IP está entre 1 e 255
+    function validarOcteto(valor) {
+      const numero = Number(valor);
+      return Number.isInteger(numero) && numero >= 1 && numero <= 255;
+    }
+
+    // Monta a URL do GET /listar com base no octeto configurado
+    function obterUrlListar() {
+      const octeto = validarOcteto(ipListarOctetoEl.value)
+        ? Number(ipListarOctetoEl.value)
+        : 149;
+      return `http://10.87.39.${octeto}:8000/listar`;
+    }
+
+    // Monta a URL do POST com base no octeto (1 a 255) e rota escolhida
+    function obterUrlPost() {
+      const octeto = Number(ipPostOctetoEl.value);
+      const rota = rotaPostEl.value;
+      return `http://10.87.39.${octeto}:8000${rota}`;
+    }
+
+    // =========================================================================
+    // GRÁFICO DE LINHA COM CHART.JS + LINHA HORIZONTAL TRACEJADA EM 80 °C
+    // =========================================================================
+    // Plugin customizado do Chart.js para desenhar a linha terracota tracejada em 80 °C
+    const pluginLinhaLimite80 = {
+      id: "linhaLimite80",
+      afterDatasetsDraw(chart) {
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales.y) return;
+
+        const yPos = scales.y.getPixelForValue(80);
+
+        // Só desenha se a posição de 80 °C estiver dentro da área visível do eixo Y
+        if (yPos < chartArea.top || yPos > chartArea.bottom) return;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([8, 6]); // Linha tracejada
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = PALETA.terracota; // Terracota para o limite de 80 °C
+        ctx.moveTo(chartArea.left, yPos);
+        ctx.lineTo(chartArea.right, yPos);
+        ctx.stroke();
+
+        // Etiqueta discreta em verde escuro indicando o limite de 80 °C
+        ctx.setLineDash([]);
+        ctx.fillStyle = PALETA.terracota;
+        ctx.font = "bold 12px Segoe UI, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText("Limite 80 °C", chartArea.right - 8, yPos - 7);
+        ctx.restore();
+      }
+    };
+
+    const contextoGrafico = document
+      .getElementById("graficoTemperatura")
+      .getContext("2d");
+
+    const graficoTemperatura = new Chart(contextoGrafico, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: []
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false, // Evita piscar a cada atualização de 2 segundos
+        interaction: {
+          mode: "index",
+          intersect: false
+        },
+        plugins: {
+          legend: {
+            position: "top",
+            labels: {
+              color: PALETA.verdeEscuro,
+              font: {
+                weight: "bold"
+              }
+            }
+          },
+          tooltip: {
+            backgroundColor: PALETA.verdeEscuro,
+            titleColor: PALETA.cremePrincipal,
+            bodyColor: PALETA.begeClaro,
+            borderColor: PALETA.laranjaSuave,
+            borderWidth: 2
+          }
+        },
+        scales: {
+          x: {
+            title: {
+              display: true,
+              text: "Ordem das Leituras",
+              color: PALETA.verdeEscuro,
+              font: {
+                weight: "bold"
+              }
+            },
+            ticks: {
+              color: PALETA.verdeEscuro
+            },
+            grid: {
+              color: PALETA.verdePastel
+            },
+            border: {
+              color: PALETA.verdeMedio
+            }
+          },
+          y: {
+            title: {
+              display: true,
+              text: "Temperatura (°C)",
+              color: PALETA.verdeEscuro,
+              font: {
+                weight: "bold"
+              }
+            },
+            ticks: {
+              color: PALETA.verdeEscuro
+            },
+            grid: {
+              color: PALETA.verdePastel
+            },
+            border: {
+              color: PALETA.verdeMedio
+            },
+            suggestedMin: 20,
+            suggestedMax: 95 // Garante visibilidade da linha de 80 °C
+          }
+        }
+      },
+      plugins: [pluginLinhaLimite80]
+    });
+
+    // =========================================================================
+    // LÓGICA DE ENVIO DO POST JSON (TOPO DA PÁGINA)
+    // =========================================================================
+    function montarPayloadJson() {
+      const payload = {};
+
+      if (chkMotorEl.checked) {
+        payload.motor = inputMotorEl.value.trim() || "Motor Sem Nome";
+      }
+      if (chkCorrenteEl.checked) {
+        payload.corrente = Number(inputCorrenteEl.value);
+      }
+      if (chkTemperaturaEl.checked) {
+        payload.temperatura = Number(inputTemperaturaEl.value);
+      }
+
+      return payload;
+    }
+
+    function atualizarEstadoCamposEPreview() {
+      inputMotorEl.disabled = !chkMotorEl.checked;
+      inputTemperaturaEl.disabled = !chkTemperaturaEl.checked;
+      inputCorrenteEl.disabled = !chkCorrenteEl.checked;
+
+      const payload = montarPayloadJson();
+      previewJsonEl.textContent = JSON.stringify(payload);
+    }
+
+    // Atualiza o preview JSON sempre que o usuário marca/desmarca ou digita
+    [
+      chkMotorEl,
+      chkTemperaturaEl,
+      chkCorrenteEl,
+      inputMotorEl,
+      inputTemperaturaEl,
+      inputCorrenteEl
+    ].forEach((elemento) => {
+      elemento.addEventListener("input", atualizarEstadoCamposEPreview);
+      elemento.addEventListener("change", atualizarEstadoCamposEPreview);
+    });
+
+    formPostEl.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+
+      if (!validarOcteto(ipPostOctetoEl.value)) {
+        feedbackPostEl.className = "feedback-post erro";
+        feedbackPostEl.textContent =
+          "Informe um endereço IP válido entre 1 e 255.";
+        return;
+      }
+
+      const payload = montarPayloadJson();
+      if (Object.keys(payload).length === 0) {
+        feedbackPostEl.className = "feedback-post erro";
+        feedbackPostEl.textContent =
+          "Selecione pelo menos um campo para enviar no JSON.";
+        return;
+      }
+
+      const urlDestino = obterUrlPost();
+      btnEnviarPostEl.disabled = true;
+      feedbackPostEl.className = "feedback-post carregando";
+      feedbackPostEl.textContent = `Enviando POST para ${urlDestino}...`;
+
+      try {
+        const resposta = await fetch(urlDestino, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!resposta.ok) {
+          throw new Error(`Servidor respondeu com status ${resposta.status}`);
+        }
+
+        feedbackPostEl.className = "feedback-post sucesso";
+        feedbackPostEl.textContent = `POST enviado com sucesso para ${urlDestino}!`;
+
+        // Atualiza imediatamente os dados após enviar uma nova leitura
+        buscarLeituras();
+      } catch (erro) {
+        feedbackPostEl.className = "feedback-post erro";
+        feedbackPostEl.textContent = `Erro ao enviar POST para ${urlDestino}: ${erro.message}`;
+      } finally {
+        btnEnviarPostEl.disabled = false;
+      }
+    });
+
+    // =========================================================================
+    // ATUALIZAÇÃO DOS CARTÕES, GRÁFICO E TABELA (GET /listar)
+    // =========================================================================
+    function classificarPorTemperatura(temperatura) {
+      // Verde pastel até 70 °C | Laranja suave de 70 a 80 °C | Terracota acima de 80 °C
+      if (temperatura <= 70) {
+        return {
+          classeCartao: "cartao-verde",
+          classeBadge: "badge-normal",
+          rotulo: "Normal"
+        };
+      }
+      if (temperatura <= 80) {
+        return {
+          classeCartao: "cartao-amarelo",
+          classeBadge: "badge-atencao",
+          rotulo: "Atenção"
+        };
+      }
+      return {
+        classeCartao: "cartao-vermelho",
+        classeBadge: "badge-critico",
+        rotulo: "Crítico"
+      };
+    }
+
+    // Cria elementos de forma segura para evitar inserção de HTML indesejado
+    function atualizarCartoes(leituras) {
+      const ultimasPorMotor = new Map();
+
+      // Como a lista vem em ordem cronológica, sobrescrever guarda a última leitura
+      for (const item of leituras) {
+        const nomeMotor = item.motor ?? "Desconhecido";
+        ultimasPorMotor.set(nomeMotor, item);
+      }
+
+      // Atualiza os indicadores do cabeçalho
+      let totalAlertas = 0;
+      ultimasPorMotor.forEach((leitura) => {
+        if (Number(leitura.temperatura) > 80) {
+          totalAlertas++;
+        }
+      });
+      kpiMotoresEl.textContent = ultimasPorMotor.size;
+      kpiAlertasEl.textContent = totalAlertas;
+
+      gradeCartoesEl.innerHTML = "";
+
+      if (ultimasPorMotor.size === 0) {
+        const vazio = document.createElement("p");
+        vazio.className = "mensagem-vazia";
+        vazio.textContent = "Aguardando leituras dos motores...";
+        gradeCartoesEl.appendChild(vazio);
+        return;
+      }
+
+      ultimasPorMotor.forEach((leitura, nomeMotor) => {
+        const temperatura = Number(leitura.temperatura);
+        const corrente = Number(leitura.corrente);
+        const tempValida = !Number.isNaN(temperatura);
+        const corrValida = !Number.isNaN(corrente);
+
+        const status = tempValida
+          ? classificarPorTemperatura(temperatura)
+          : { classeCartao: "cartao-verde", rotulo: "Sem temp." };
+
+        const cartao = document.createElement("article");
+        cartao.className = `cartao-motor ${status.classeCartao}`;
+
+        const tituloDiv = document.createElement("div");
+        tituloDiv.className = "cartao-titulo";
+
+        const h3 = document.createElement("h3");
+        h3.textContent = nomeMotor;
+
+        const badge = document.createElement("span");
+        badge.className = "cartao-badge";
+        badge.textContent = status.rotulo;
+
+        tituloDiv.appendChild(h3);
+        tituloDiv.appendChild(badge);
+
+        const metricasDiv = document.createElement("div");
+        metricasDiv.className = "cartao-metricas";
+
+        // Bloco da corrente em destaque
+        const metricaCorrente = document.createElement("div");
+        metricaCorrente.className = "metrica";
+        metricaCorrente.innerHTML = `
+          <span class="metrica-rotulo">Corrente</span>
+          <span class="metrica-valor"></span>
+        `;
+        metricaCorrente.querySelector(".metrica-valor").textContent = corrValida
+          ? `${corrente.toFixed(1)} A`
+          : "-";
+
+        // Bloco da temperatura em destaque
+        const metricaTemp = document.createElement("div");
+        metricaTemp.className = "metrica";
+        metricaTemp.innerHTML = `
+          <span class="metrica-rotulo">Temperatura</span>
+          <span class="metrica-valor"></span>
+        `;
+        metricaTemp.querySelector(".metrica-valor").textContent = tempValida
+          ? `${temperatura.toFixed(1)} °C`
+          : "-";
+
+        metricasDiv.appendChild(metricaCorrente);
+        metricasDiv.appendChild(metricaTemp);
+
+        cartao.appendChild(tituloDiv);
+        cartao.appendChild(metricasDiv);
+        gradeCartoesEl.appendChild(cartao);
+      });
+    }
+
+    function atualizarGrafico(leituras) {
+      const rotulos = leituras.map((_, indice) => `#${indice + 1}`);
+      const nomesMotores = [];
+
+      for (const item of leituras) {
+        const nome = item.motor ?? "Desconhecido";
+        if (!nomesMotores.includes(nome)) {
+          nomesMotores.push(nome);
+        }
+      }
+
+      // Cria uma série (dataset) por motor mantendo o alinhamento pela ordem das leituras
+      const datasets = nomesMotores.map((nomeMotor) => {
+        const estilo = obterEstiloDoMotor(nomeMotor);
+        const dados = leituras.map((item) => {
+          const nome = item.motor ?? "Desconhecido";
+          if (nome !== nomeMotor) return null;
+          const temp = Number(item.temperatura);
+          return Number.isNaN(temp) ? null : temp;
+        });
+
+        return {
+          label: nomeMotor,
+          data: dados,
+          borderColor: estilo.cor,
+          backgroundColor: estilo.cor,
+          borderDash: estilo.traco,
+          borderWidth: 2.5,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          tension: 0.2,
+          spanGaps: true // Conecta os pontos do mesmo motor mesmo com leituras intercaladas
+        };
+      });
+
+      graficoTemperatura.data.labels = rotulos;
+      graficoTemperatura.data.datasets = datasets;
+      graficoTemperatura.update("none");
+    }
+
+    function atualizarTabela(leituras) {
+      contadorLeiturasEl.textContent = `${leituras.length} registros`;
+      corpoTabelaEl.innerHTML = "";
+
+      if (leituras.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 5;
+        td.className = "mensagem-vazia";
+        td.textContent = "Nenhuma leitura recebida ainda.";
+        tr.appendChild(td);
+        corpoTabelaEl.appendChild(tr);
+        return;
+      }
+
+      leituras.forEach((item, indice) => {
+        const tr = document.createElement("tr");
+
+        const tdIndice = document.createElement("td");
+        tdIndice.textContent = indice + 1;
+
+        const tdMotor = document.createElement("td");
+        tdMotor.textContent = item.motor ?? "Desconhecido";
+
+        const corrente = Number(item.corrente);
+        const tdCorrente = document.createElement("td");
+        tdCorrente.textContent = Number.isNaN(corrente)
+          ? "-"
+          : `${corrente.toFixed(1)} A`;
+
+        const temperatura = Number(item.temperatura);
+        const tempValida = !Number.isNaN(temperatura);
+        const tdTemperatura = document.createElement("td");
+        tdTemperatura.textContent = tempValida
+          ? `${temperatura.toFixed(1)} °C`
+          : "-";
+
+        const tdCondicao = document.createElement("td");
+        const spanCondicao = document.createElement("span");
+        if (tempValida) {
+          const status = classificarPorTemperatura(temperatura);
+          spanCondicao.className = `badge-tabela ${status.classeBadge}`;
+          spanCondicao.textContent = status.rotulo;
+        } else {
+          spanCondicao.className = "badge-tabela badge-normal";
+          spanCondicao.textContent = "-";
+        }
+        tdCondicao.appendChild(spanCondicao);
+
+        tr.appendChild(tdIndice);
+        tr.appendChild(tdMotor);
+        tr.appendChild(tdCorrente);
+        tr.appendChild(tdTemperatura);
+        tr.appendChild(tdCondicao);
+
+        corpoTabelaEl.appendChild(tr);
+      });
+    }
+
+    async function buscarLeituras() {
+      const urlListar = obterUrlListar();
+
+      try {
+        const resposta = await fetch(urlListar);
+        if (!resposta.ok) {
+          throw new Error(`HTTP ${resposta.status}`);
+        }
+
+        const dados = await resposta.json();
+        const leituras = Array.isArray(dados) ? dados : [];
+
+        atualizarCartoes(leituras);
+        atualizarGrafico(leituras);
+        atualizarTabela(leituras);
+
+        const hora = new Date().toLocaleTimeString("pt-BR");
+        indicadorPontoEl.className = "indicador-ponto online";
+        textoStatusEl.textContent = `Atualizado às ${hora}`;
+      } catch (erro) {
+        indicadorPontoEl.className = "indicador-ponto erro";
+        textoStatusEl.textContent = `Offline (${urlListar})`;
+      }
+    }
+
+    // Atualiza imediatamente ao trocar o IP do GET /listar
+    ipListarOctetoEl.addEventListener("change", buscarLeituras);
+
+    // Inicializa preview do JSON, busca a primeira vez e agenda a cada 2 segundos
+    atualizarEstadoCamposEPreview();
+    buscarLeituras();
+    setInterval(buscarLeituras, INTERVALO_ATUALIZACAO_MS);
+  </script>
+</body>
+</html>
